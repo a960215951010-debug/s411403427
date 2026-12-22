@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,12 +33,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tw.edu.pu.csim.timmy.s411403427.ui.theme.S411403427Theme
+
+data class AnimalItem(
+    val resId: Int,
+    val label: String,
+    val description: String
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,32 +65,33 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
-    val animalImages = listOf(
-        R.drawable.fish,
-        R.drawable.sheep,
-        R.drawable.dove
+    val animalItems = listOf(
+        AnimalItem(R.drawable.fish, "幸福魚 (fish)", "fish"),
+        AnimalItem(R.drawable.sheep, "喜樂羊 (sheep)", "sheep"),
+        AnimalItem(R.drawable.dove, "平安鴿 (dove)", "dove")
     )
-    var selectedImage by remember { mutableStateOf(animalImages.first()) }
-    var message by remember { mutableStateOf("請在畫布塗鴉，再按「辨識」") }
+
+    var selectedAnimal by remember { mutableStateOf(animalItems.first()) }
+    var statusMessage by remember { mutableStateOf("請畫出 ${selectedAnimal.label}") }
 
     Row(
         modifier = modifier
             .fillMaxSize()
             .padding(8.dp)
     ) {
-        // 左欄：標題與可上下捲動的動物列表
+        // 左欄：標題、目前指定動物提示、可上下捲動並點選的動物列表
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .width(180.dp)
+                .width(195.dp)
         ) {
             Text(
                 text = "動物塗鴉 (陳冠宇)",
                 fontSize = 18.sp
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "上下捲動，點選動物",
+                text = "請畫出 ${selectedAnimal.label}",
                 fontSize = 16.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -91,14 +101,26 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(animalImages) { imageRes ->
+                items(animalItems) { item ->
+                    val isSelected = item.resId == selectedAnimal.resId
                     Image(
-                        painter = painterResource(id = imageRes),
-                        contentDescription = "animal",
+                        painter = painterResource(id = item.resId),
+                        contentDescription = item.description,
                         modifier = Modifier
                             .size(140.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isSelected) Color(0xFFE3F2FD) else Color.Transparent
+                            )
+                            .border(
+                                width = if (isSelected) 3.dp else 0.dp,
+                                color = if (isSelected) Color.Blue else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(4.dp)
                             .clickable {
-                                selectedImage = imageRes
+                                selectedAnimal = item
+                                statusMessage = "請畫出 ${item.label}"
                             }
                     )
                 }
@@ -121,11 +143,13 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 Button(onClick = { /* 下一題接辨識邏輯 */ }) {
                     Text("辨識")
                 }
-                Button(onClick = { /* 下一題接清除邏輯 */ }) {
+                Button(onClick = {
+                    statusMessage = "請畫出 ${selectedAnimal.label}"
+                }) {
                     Text("清除")
                 }
                 Text(
-                    text = message,
+                    text = statusMessage,
                     fontSize = 16.sp
                 )
             }
