@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,13 +29,21 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,6 +54,10 @@ data class AnimalItem(
     val resId: Int,
     val label: String,
     val description: String
+)
+
+data class StrokeData(
+    val points: List<Offset>
 )
 
 class MainActivity : ComponentActivity() {
@@ -73,6 +86,10 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
     var selectedAnimal by remember { mutableStateOf(animalItems.first()) }
     var statusMessage by remember { mutableStateOf("請畫出 ${selectedAnimal.label}") }
+
+    val strokes = remember { mutableStateListOf<StrokeData>() }
+    var currentPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var drawRevision by remember { mutableIntStateOf(0) }
 
     Row(
         modifier = modifier
@@ -140,11 +157,20 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(onClick = { /* 下一題接辨識邏輯 */ }) {
+                Button(onClick = {
+                    statusMessage = if (strokes.isEmpty()) {
+                        "請在畫布塗鴉，再按「辨識」"
+                    } else {
+                        "已送出辨識 (${strokes.size} 筆畫)"
+                    }
+                }) {
                     Text("辨識")
                 }
                 Button(onClick = {
-                    statusMessage = "請畫出 ${selectedAnimal.label}"
+                    strokes.clear()
+                    currentPoints = emptyList()
+                    drawRevision++
+                    statusMessage = "請在畫布塗鴉，再按「辨識」"
                 }) {
                     Text("清除")
                 }
@@ -159,9 +185,76 @@ fun ExamScreen(modifier: Modifier = Modifier) {
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(Color(0xFFFBF8FF))
                     .border(2.dp, Color.Blue)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                currentPoints = listOf(offset)
+                                drawRevision++
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                currentPoints = currentPoints + change.position
+                                drawRevision++
+                            },
+                            onDragEnd = {
+                                if (currentPoints.isNotEmpty()) {
+                                    strokes.add(StrokeData(currentPoints))
+                                    currentPoints = emptyList()
+                                    drawRevision++
+                                }
+                            },
+                            onDragCancel = {
+                                currentPoints = emptyList()
+                                drawRevision++
+                            }
+                        )
+                    }
             ) {
-                // 下一題接手指繪圖路徑
+                // 讀取 drawRevision 確保筆畫增減或清除時必定重繪
+                @Suppress("UNUSED_EXPRESSION")
+                drawRevision
+
+                val strokeStyle = Stroke(
+                    width = 10f,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+
+                for (stroke in strokes) {
+                    val path = buildPathFromPoints(stroke.points)
+                    if (path != null) {
+                        drawPath(
+                            path = path,
+                            color = Color.Black,
+                            style = strokeStyle
+                        )
+                    }
+                }
+
+                val activePath = buildPathFromPoints(currentPoints)
+                if (activePath != null) {
+                    drawPath(
+                        path = activePath,
+                        color = Color.Black,
+                        style = strokeStyle
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun buildPathFromPoints(points: List<Offset>): Path? {
+    if (points.isEmpty()) return null
+    return Path().apply {
+        moveTo(points.first().x, points.first().y)
+        if (points.size == 1) {
+            lineTo(points.first().x + 0.1f, points.first().y + 0.1f)
+        } else {
+            for (i in 1 until points.size) {
+                lineTo(points[i].x, points[i].y)
             }
         }
     }
